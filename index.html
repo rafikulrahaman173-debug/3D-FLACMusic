@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D FLACMusic</title>
+<style>
+body{background:linear-gradient(#1a0033,#000);color:white;font-family:Arial;margin:0;padding:20px;padding-bottom:140px;min-height:100vh}
+h1{text-align:center;color:#1db954}
+input{width:100%;padding:15px;border-radius:30px;border:none;font-size:16px;box-sizing:border-box}
+.tabs{display:flex;gap:10px;margin:15px 0}
+.tabs button{flex:1;padding:12px;border:none;border-radius:25px;background:#333;color:white;font-weight:bold}
+.tabs .active{background:#1db954}
+.song{background:rgba(255,255,255,.1);padding:12px;margin:10px 0;border-radius:15px;display:flex;align-items:center;gap:12px}
+.song img{width:55px;height:55px;border-radius:10px}
+.song div{flex:1}
+.song button{background:#1db954;border:none;color:white;width:42px;height:42px;border-radius:50%}
+.heart{background:transparent !important}
+.player{position:fixed;bottom:0;left:0;right:0;background:#111;padding:15px;text-align:center;border-top:2px solid #1db954}
+.player button{background:#1db954;border:none;color:white;padding:12px 18px;margin:5px;border-radius:50%;font-size:18px}
+small{color:#ccc}
+</style>
+</head>
+<body>
+<h1>🎧 3D FLACMusic</h1>
+<input id="search" placeholder="🔍 Singer er nam likhe Enter chap dao">
+<div class="tabs">
+<button id="tabAll" class="active" onclick="showTab('all')">🎵 All Songs</button>
+<button id="tabFav" onclick="showTab('fav')">❤️ My Playlist</button>
+</div>
+<div id="list">Loading...</div>
+<div class="player">
+<div id="now">Gan select koro vai</div>
+<button onclick="prevSong()">⏮</button>
+<button onclick="togglePlay()" id="playBtn">▶</button>
+<button onclick="nextSong()">⏭</button>
+</div>
+<audio id="audio" crossorigin="anonymous"></audio>
+<script>
+let songs=[],favs=[];
+try{favs=JSON.parse(localStorage.getItem("favs")||"[]")}catch(e){}
+let current=0,tab="all",ctx=null;
+document.getElementById("search").addEventListener("keyup",e=>{if(e.key=="Enter")searchSongs()});
+function searchSongs(){
+ let q=document.getElementById("search").value||"Arijit Singh";
+ document.getElementById("list").innerHTML="Internet theke gan anche...";
+ let s=document.createElement("script");
+ s.src="https://itunes.apple.com/search?term="+encodeURIComponent(q)+"&media=music&limit=25&callback=gotSongs";
+ document.body.appendChild(s);
+}
+function gotSongs(data){songs=data.results.filter(s=>s.previewUrl);showSongs()}
+function showTab(t){tab=t;tabAll.className=t=="all"?"active":"";tabFav.className=t=="fav"?"active":"";showSongs()}
+function showSongs(){
+ let list=tab=="all"?songs:favs;
+ if(!list.length){document.getElementById("list").innerHTML="<p>Gan pawa gelo na</p>";return}
+ document.getElementById("list").innerHTML=list.map((s,i)=>`<div class="song"><img src="${s.artworkUrl100}"><div><b>${s.trackName}</b><br><small>${s.artistName} • 3D FLAC</small></div><button class="heart" onclick="toggleFav(${i})">${isFav(s)?"❤️":"🤍"}</button><button onclick="playSong(${i})">▶</button></div>`).join("");
+}
+function isFav(s){return favs.some(f=>f.trackId==s.trackId)}
+function toggleFav(i){let s=(tab=="all"?songs:favs)[i];favs=isFav(s)?favs.filter(f=>f.trackId!=s.trackId):[...favs,s];try{localStorage.setItem("favs",JSON.stringify(favs))}catch(e){}showSongs()}
+function init3D(){
+ if(ctx)return;
+ let audio=document.getElementById("audio");
+ ctx=new AudioContext();
+ let src=ctx.createMediaElementSource(audio);
+ let pan=ctx.createStereoPanner();
+ let bass=ctx.createBiquadFilter();bass.type="lowshelf";bass.frequency.value=150;bass.gain.value=4;
+ let treble=ctx.createBiquadFilter();treble.type="highshelf";treble.frequency.value=8000;treble.gain.value=3;
+ let comp=ctx.createDynamicsCompressor();
+ src.connect(bass);bass.connect(treble);treble.connect(comp);comp.connect(pan);pan.connect(ctx.destination);
+ let a=0;setInterval(()=>{a+=0.03;pan.pan.value=Math.sin(a)*0.7},50);
+}
+function playSong(i){
+ let list=tab=="all"?songs:favs;current=i;init3D();ctx.resume();
+ let audio=document.getElementById("audio");audio.src=list[i].previewUrl;audio.play().catch(()=>{});
+ document.getElementById("now").innerText="♪ "+list[i].trackName+" - 3D";playBtn.innerText="⏸";
+}
+function togglePlay(){let a=document.getElementById("audio");if(a.paused){a.play().catch(()=>{});playBtn.innerText="⏸"}else{a.pause();playBtn.innerText="▶"}}
+function nextSong(){let l=tab=="all"?songs:favs;playSong((current+1)%l.length)}
+function prevSong(){let l=tab=="all"?songs:favs;playSong((current-1+l.length)%l.length)}
+searchSongs();
+</script>
+</body>
+</html>
